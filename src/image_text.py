@@ -11,8 +11,9 @@ import av
 from rapidocr import EngineType, LangRec, ModelType, OCRVersion, RapidOCR
 
 # The OCR can give the capitals of a Latin line as their Russian twins (МЕ, АТ, ВЕ) and back;
-# after casefold these are the lowercase pairs of those capitals
-TWINS = str.maketrans("abcehkmoptxy", "авсенкмортху")
+# after casefold these are the lowercase pairs of those capitals. It also reads З as 3 and Б as 6 (АРБУЗ as
+# АPБY3, БЕЗ as 6Е3), so those digits fold to the letters
+TWINS = str.maketrans("abcehkmoptxy36", "авсенкмортхузб")
 
 # built on the first read, like repost_detector's model; the models are in the image, none is downloaded at runtime
 _engine = None
@@ -64,7 +65,8 @@ def _first_frame(path):
 
 
 def fold(text):
-    """The form text is compared in: case, ё and Latin-Russian twin letters folded, punctuation and spacing dropped."""
+    """The form text is compared in: case, ё, Latin-Russian twin letters and the digits 3 and 6 (з, б) folded,
+    punctuation and spacing dropped."""
     text = text.casefold().replace("ё", "е").translate(TWINS)
     # an apostrophe joins its word: DON'T is found by "dont" as well as "don't"
     text = re.sub(r"['’ʼ`]", "", text)
