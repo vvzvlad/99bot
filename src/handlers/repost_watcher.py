@@ -38,7 +38,7 @@ PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
 INDEX_PATH = os.path.join(DATA_DIR, "index.bin")
 EXCLUDED_PATH = os.path.join(DATA_DIR, "excluded.json")
 TEXTS_PATH = os.path.join(DATA_DIR, "texts.jsonl")
-FIND_MAX = 20  # /find lists at most this many pictures, the newest
+FIND_MAX = 20  # /find lists at most this many pictures, the first in TextIndex.search order
 # the first line of the reply to a repost of someone else's picture, one at random
 REPOST = (
     "это уже было",
@@ -67,7 +67,8 @@ _tasks = set()
 _index = None
 # message ids of the pictures /ex took out (stickers sent as photos): neither they nor their reposts are reposts
 _excluded = None
-# the text read off every picture; /find reads it from the event loop, so it is only ever changed there
+# the text read off every picture; it is only ever changed on the event loop, and /find searches a snapshot of it in a
+# thread
 _texts = None
 
 
@@ -117,7 +118,7 @@ async def _index_text(msg_id, file):
     try:
         async with _ocr_lock:
             text = await asyncio.to_thread(read_text, os.path.join(PHOTOS_DIR, file))
-        # added here, not in the thread: /find reads the index from the event loop
+        # added here, not in the thread: the index is only ever changed on the event loop
         _texts.add(msg_id, text)
     except Exception as e:
         logger.error(f"Error reading the text on photo {msg_id}: {str(e)}", exc_info=True)
@@ -137,7 +138,7 @@ async def _index_sticker_text(client: Client, message: Message):
                                                file_name=os.path.join(tmp, f"{message.id}{suffix}"))
             async with _ocr_lock:
                 text = await asyncio.to_thread(read_text, path)
-        # added here, not in the thread: /find reads the index from the event loop
+        # added here, not in the thread: the index is only ever changed on the event loop
         _texts.add(message.id, text)
     except Exception as e:
         logger.error(f"Error reading the text on sticker {message.id}: {str(e)}", exc_info=True)
@@ -287,7 +288,7 @@ async def _on_ex(message: Message):
 
 
 async def _on_find(message: Message):
-    """/find <text>: links to the newest pictures and stickers that carry the text."""
+    """/find <text>: links to the pictures and stickers that carry the text, those with it as a phrase first."""
     try:
         if _texts is None:
             return
@@ -295,12 +296,13 @@ async def _on_find(message: Message):
         if not query:
             await message.reply_text("напиши /find и текст с картинки")
             return
-        found = _texts.search(query)
+        # in a thread: a query of short common words ("ну и") takes about a second, and the bot must not stand still
+        found = await asyncio.to_thread(_texts.search, query)
         if not found:
             await message.reply_text("не нашёл")
             return
         links = ", ".join(f"[{n}]({LINK.format(i)})" for n, i in enumerate(found[:FIND_MAX], 1))
-        head = f"нашёл {len(found)}" if len(found) <= FIND_MAX else f"нашёл {len(found)}, последние {FIND_MAX}"
+        head = f"нашёл {len(found)}" if len(found) <= FIND_MAX else f"нашёл {len(found)}, первые {FIND_MAX}"
         await message.reply_text(f"{head}: {links}", parse_mode=ParseMode.MARKDOWN,
                                  link_preview_options=LinkPreviewOptions(is_disabled=True))
     except Exception as e:
