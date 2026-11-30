@@ -106,18 +106,27 @@ class TextIndex:
         self._put(msg_id, text)
 
     def search(self, query):
-        """Ids of the messages whose text holds the query as a phrase, newest first.
+        """Ids of the messages whose text holds the query as a phrase, newest first; when no text does, of those that
+        hold every word of it anywhere, in any order, each the start of a word there.
 
         The words of the query follow one another in the text, the first one the start of a word there, each next one
         the start of a word or glued to the end of the previous one (the OCR often glues words), except after a
         one-letter word, where gluing would make "с ним" find "снимок": "у нас было" finds "у нас было 9 планет",
         "планет" finds "планеты", "бля че я несу" finds "блячея несу", "бля" does not find "рублях".
+        The OCR orders what it reads by the top edge, line by line, so on a picture of several columns words of one
+        column land apart in the text, the lines of the others between them: "арбуз не опозорился" finds no phrase on
+        a sign whose text reads "арбуз еще никто торгово развлекательный центр не опозорился", and finds it by its
+        words.
         """
         words = fold(query).split()
         if not words:
             return []
         phrase = re.compile(r"(?:^| )" + "".join(re.escape(w) + (r"\S* " if len(w) == 1 else r"(?:\S* )?")
                                                  for w in words[:-1]) + re.escape(words[-1]))
-        # the substring test is a cheap pre-filter: the phrase is matched only where every word occurs
-        return sorted((i for i, t in self._folded.items() if all(w in t for w in words) and phrase.search(t)),
-                      reverse=True)
+        # the substring test is a cheap pre-filter: the phrase and the word starts are matched only where every word occurs
+        texts = [(i, t) for i, t in self._folded.items() if all(w in t for w in words)]
+        found = [i for i, t in texts if phrase.search(t)]
+        if not found:
+            starts = [re.compile(r"(?:^| )" + re.escape(w)) for w in words]
+            found = [i for i, t in texts if all(s.search(t) for s in starts)]
+        return sorted(found, reverse=True)
