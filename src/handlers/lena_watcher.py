@@ -59,7 +59,7 @@ async def handle_lena(client: Client, message: Message):
             remaining_str = f"⏳ Осталось: {days_left} {pluralize_days(days_left)}"
         else:
             overdue = -days_left
-            remaining_str = f"🎉 ПДР прошёл {overdue} {pluralize_days(overdue)} назад"
+            remaining_str = f"да уже родила походу {overdue} {pluralize_days(overdue)} назад"
 
         text = (
             f"{bar} {percent:.0f}%\n"
