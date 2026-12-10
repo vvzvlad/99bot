@@ -16,9 +16,11 @@ from config import pluralize_days
 
 logger = logging.getLogger(__name__)
 
-# Hardcoded last menstrual period date (LMP) — start of pregnancy
-LMP_DATE = date(2026, 3, 12)
+# Hardcoded due date (ПДР). The start of pregnancy is counted back 40 weeks from it,
+# as obstetrics does when the due date is set directly, so week and percent follow it.
+DUE_DATE = date(2026, 12, 11)
 TOTAL_DAYS = 280  # 40 weeks
+LMP_DATE = DUE_DATE - timedelta(TOTAL_DAYS)
 
 # Progress bar length in characters (each character represents 5%)
 BAR_LENGTH = 20
@@ -41,7 +43,7 @@ async def handle_lena(client: Client, message: Message):
         elapsed = (today - LMP_DATE).days          # days since LMP
         percent = min(elapsed / TOTAL_DAYS * 100, 100.0)  # clamp to [0, 100]
         week = min(elapsed // 7 + 1, 40)           # clamp to [1, 40]
-        due_date = LMP_DATE + timedelta(TOTAL_DAYS)
+        due_date = DUE_DATE
         days_left = (due_date - today).days
 
         # Build progress bar: filled blocks + empty blocks
