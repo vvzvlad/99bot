@@ -80,7 +80,7 @@ async def handle_repic(client: Client, message: Message):
         media_to_download = None
 
         reply = message.reply_to_message
-        if reply:
+        if reply and not reply.empty:
             # Kurigram takes the replied-to message from its cache, where the file reference may have
             # expired, and Telegram then refuses the download; a fetched message carries a valid one
             reply = await client.get_messages(reply.chat.id, reply.id, replies=0)
