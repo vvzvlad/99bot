@@ -11,8 +11,9 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 RUN mkdir -p data
-# CPU-only wheels first: from PyPI, requirements.txt would pull the CUDA build of torch, gigabytes
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# CPU-only wheels first: from PyPI, requirements.txt would pull the CUDA build of torch, gigabytes.
+# torch 2.16 has no torch.jit.load, which repost_detector loads the SSCD model with
+RUN pip install --no-cache-dir torch==2.15.0 torchvision --index-url https://download.pytorch.org/whl/cpu
 # SSCD copy-detection model, mirrored from dl.fbaipublicfiles.com/sscd-copy-detection/: the CI
 # runner's connection to that CDN stalls after the first few KB
 ADD https://gitea.vvzvlad.xyz/api/packages/projects/generic/sscd_disc_mixup/1.0/sscd_disc_mixup.torchscript.pt /app/models/sscd_disc_mixup.torchscript.pt
