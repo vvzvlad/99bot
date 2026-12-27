@@ -79,15 +79,21 @@ async def handle_repic(client: Client, message: Message):
         photo = None
         media_to_download = None
 
+        reply = message.reply_to_message
+        if reply:
+            # Kurigram takes the replied-to message from its cache, where the file reference may have
+            # expired, and Telegram then refuses the download; a fetched message carries a valid one
+            reply = await client.get_messages(reply.chat.id, reply.id, replies=0)
+
         # Check if it's a reply to another message
-        if message.reply_to_message:
-            if message.reply_to_message.photo:
-                photo = message.reply_to_message.photo
-                media_to_download = message.reply_to_message.photo
+        if reply:
+            if reply.photo:
+                photo = reply.photo
+                media_to_download = reply.photo
                 media_type = 'photo'
                 logger.info(f"[REPIC DEBUG] Using photo from reply message")
-            elif message.reply_to_message.sticker:
-                sticker = message.reply_to_message.sticker
+            elif reply.sticker:
+                sticker = reply.sticker
                 if not _validate_sticker(sticker):
                     #if sticker.is_animated:
                     #    await message.reply("⚠️ Анимированные стикеры не поддерживаются. Используйте статичные стикеры.")
@@ -101,9 +107,9 @@ async def handle_repic(client: Client, message: Message):
                 has_sticker = True
                 sticker_to_convert = sticker
                 logger.info(f"[REPIC DEBUG] Using sticker from reply message")
-            elif message.reply_to_message.document and message.reply_to_message.document.mime_type and message.reply_to_message.document.mime_type.startswith('image/'):
+            elif reply.document and reply.document.mime_type and reply.document.mime_type.startswith('image/'):
                 # Handle image sent as document/file
-                media_to_download = message.reply_to_message.document
+                media_to_download = reply.document
                 media_type = 'document'
                 logger.info(f"[REPIC DEBUG] Using image document from reply message")
             else:

@@ -316,6 +316,7 @@ CLIENT_METHODS = [
     "get_users",
     "get_chat_members",
     "get_chat_history",
+    "get_messages",
     "get_media_group",
     "send_message",
     "download_media",
